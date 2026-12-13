@@ -10,7 +10,7 @@ command_exists() {
 }
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-  echo "This install.sh is for macOS. Use the Linux installer from the main branch instead." >&2
+  echo "This install.sh is for macOS only." >&2
   exit 1
 fi
 
@@ -21,6 +21,7 @@ fi
 
 say "Installing zsh and command-line tools with Homebrew"
 brew install zsh git curl fzf ranger eza neovim direnv python@3.12 go rust nvm
+brew install --cask kitty
 mkdir -p "$HOME/.nvm"
 
 if [[ ! -d "$HOME/.oh-my-zsh" ]]; then
@@ -47,7 +48,38 @@ install_plugin() {
 install_plugin zsh-completions https://github.com/zsh-users/zsh-completions.git
 install_plugin fzf-tab https://github.com/Aloxaf/fzf-tab.git
 
-say "Prerequisites installed. Review your .zshrc for host-specific settings before starting zsh."
+link_config() {
+  local source_file="$1"
+  local target_file="$2"
+
+  mkdir -p "$(dirname "$target_file")"
+  if [[ -e "$target_file" || -L "$target_file" ]]; then
+    if [[ "$(readlink "$target_file" 2>/dev/null || true)" == "$source_file" ]]; then
+      say "Already linked: $target_file"
+      return
+    fi
+    local backup="${target_file}.backup-$(date +%Y%m%d-%H%M%S)"
+    mv "$target_file" "$backup"
+    say "Backed up existing file: $target_file -> $backup"
+  fi
+
+  ln -s "$source_file" "$target_file"
+  say "Linked: $target_file -> $source_file"
+}
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+link_config "$SCRIPT_DIR/.zshrc" "$HOME/.zshrc"
+link_config "$SCRIPT_DIR/.gitconfig" "$HOME/.gitconfig"
+link_config "$SCRIPT_DIR/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf"
+
+mkdir -p "$HOME/.config/ranger"
+link_config "$SCRIPT_DIR/ranger/rc.conf" "$HOME/.config/ranger/rc.conf"
+link_config "$SCRIPT_DIR/ranger/rifle.conf" "$HOME/.config/ranger/rifle.conf"
+link_config "$SCRIPT_DIR/ranger/commands.py" "$HOME/.config/ranger/commands.py"
+link_config "$SCRIPT_DIR/ranger/commands_full.py" "$HOME/.config/ranger/commands_full.py"
+link_config "$SCRIPT_DIR/ranger/scope.sh" "$HOME/.config/ranger/scope.sh"
+
+say "Setup complete. Review your linked .zshrc for host-specific settings before starting zsh."
 printf '%s\n' \
   "The .zshrc also references personal resources that this script cannot provision generically:" \
   "  - ~/.avante_gemini, ~/Downloads/Spark, and ~/Downloads/vcpkg" \
